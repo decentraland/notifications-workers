@@ -25,7 +25,6 @@ Two ingest paths into same `notificationsService.saveNotifications()`:
 
 Both paths converge on `notificationsService.saveNotifications()`: persist to `notifications` table, auto-enrich `metadata.userName` (rule 7), consult user subscription prefs + `excludedNotificationTypes` (rule 5), render+send emails via SendGrid for emailable types.
 
-`processor` also exposes `GET /test-notifications` and `GET /test-notifications/:id` for local preview.
 
 ### `inbox/` — read side + user prefs
 Front-facing HTTP API, signed-fetch auth (ADR-44):

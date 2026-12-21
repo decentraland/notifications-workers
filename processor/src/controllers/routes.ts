@@ -3,7 +3,6 @@ import { publishNotificationHandler } from './handlers/publish-notification-hand
 import { GlobalContext } from '../types'
 import { bearerTokenMiddleware, errorHandler } from '@dcl/http-commons'
 import { statusHandler } from './handlers/status-handler'
-import { testNotificationPreviewHandler, testRandomNotificationsHandler } from './handlers/test-notifications-handler'
 
 // We return the entire router because it will be easier to test than a whole server
 export async function setupRouter(globalContext: GlobalContext): Promise<Router<GlobalContext>> {
@@ -15,10 +14,6 @@ export async function setupRouter(globalContext: GlobalContext): Promise<Router<
   const secret = await globalContext.components.config.getString('NOTIFICATION_SERVICE_TOKEN')
   if (secret) {
     router.post('/notifications', bearerTokenMiddleware(secret), publishNotificationHandler)
-
-    router.get('/test-notifications', testRandomNotificationsHandler)
-    router.get('/test-notifications/:notificationId', testNotificationPreviewHandler)
   }
-  // http://0.0.0.0:5002/test-notifications/8d2f7f24-f76f-4be7-a0ad-bf3b178c728a
   return router
 }
