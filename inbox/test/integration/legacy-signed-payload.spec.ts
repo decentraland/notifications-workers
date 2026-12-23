@@ -151,6 +151,23 @@ test('when a caller signs the pre-6.0.0 folded payload', function ({ components 
     })
   })
 
+  describe('and the request carries the explorer comms-handshake intent', () => {
+    let response: Awaited<ReturnType<typeof components.localFetch.fetch>>
+
+    beforeEach(async () => {
+      // The explorer auto-signs this intent on every realm connect. The read route mints no comms
+      // credential, so the handshake gate refuses it even on the legacy fallback path.
+      response = await readRequest(
+        legacyHeaders('PUT', PATH, { ...CALLER_METADATA, intent: 'dcl:explorer:comms-handshake' })
+      )
+    })
+
+    it('should be refused, so the ambient handshake cannot mark notifications read', async () => {
+      expect(response.status).toBe(400)
+      await expect(response.json()).resolves.toMatchObject({ message: ADR44_REFUSAL })
+    })
+  })
+
   describe('and the same payload targets another signed route', () => {
     let response: Awaited<ReturnType<typeof components.localFetch.fetch>>
 

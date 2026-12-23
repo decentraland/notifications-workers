@@ -60,12 +60,6 @@ export async function setupRouter({ components }: GlobalContext): Promise<Router
 
   const signingKey = await config.requireString('SIGNING_KEY')
 
-  /**
-   * Builds a signed-fetch middleware (ADR-44). Blocks scene-originated requests.
-   *
-   * @param canonicalMetadataKeys When present, opts the routes using this instance into accepting
-   *   the pre-6.0.0 signed payload as a fallback. Absent — the default — means current format only.
-   */
   // Refuse the scene signer and, folding-safe, the explorer's ambient comms-handshake intent. That
   // intent is auto-signed on every realm connect over a payload that binds neither host nor body;
   // nothing here mints a comms credential, so none should accept it. The real callers send either no
@@ -74,6 +68,12 @@ export async function setupRouter({ components }: GlobalContext): Promise<Router
   const rejectSceneSigner = rejectIfSigner('decentraland-kernel-scene')
   const rejectCommsHandshake = rejectCanonicalField('intent', 'dcl:explorer:comms-handshake')
 
+  /**
+   * Builds a signed-fetch middleware (ADR-44). Blocks scene-originated requests.
+   *
+   * @param canonicalMetadataKeys When present, opts the routes using this instance into accepting
+   *   the pre-6.0.0 signed payload as a fallback. Absent — the default — means current format only.
+   */
   const createSignedFetchMiddleware = (canonicalMetadataKeys?: string[]) =>
     wellKnownComponents({
       fetcher: fetch,

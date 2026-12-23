@@ -4,6 +4,7 @@ import { test } from '../components'
 import { getAuthHeaders, getIdentity, Identity, makeRequest } from '../utils'
 
 const SIGNED_METADATA = { signer: 'decentraland-kernel-scene' }
+const HANDSHAKE_INTENT = 'dcl:explorer:comms-handshake'
 const DELIVERED_METADATA = JSON.stringify({ signer: 'Decentraland-Kernel-Scene' })
 // The re-spelled key is the attack under test, so it has to be spelled exactly this way.
 // eslint-disable-next-line @typescript-eslint/naming-convention
@@ -82,4 +83,39 @@ test('GET /notifications with a scene signer', function ({ components }) {
       )
     }
   })
+})
+
+test('GET /notifications with the explorer comms-handshake intent', function ({ components }) {
+  let identity: Identity
+
+  beforeEach(async () => {
+    identity = await getIdentity()
+  })
+
+  it('should reject the canonical comms-handshake intent at the metadata gate', async () => {
+    // The explorer auto-signs this intent on every realm connect; this route mints no comms
+    // credential, so the gate refuses it before signature verification or the handler.
+    const response = await makeRequest(
+      components.localFetch,
+      '/notifications',
+      identity,
+      {},
+      { intent: HANDSHAKE_INTENT }
+    )
+    const body = await response.json()
+
+    expect(response.status).toBe(400)
+    expect(body.error).toMatch(/^Invalid metadata content: /)
+  })
+
+  it.each([`${HANDSHAKE_INTENT} `, ` ${HANDSHAKE_INTENT}`, 'DCL:Explorer:Comms-Handshake'])(
+    'should reject a non-canonical spelling %p folding-safe, so a re-spelled value cannot slip past',
+    async (intent) => {
+      const response = await makeRequest(components.localFetch, '/notifications', identity, {}, { intent })
+      const body = await response.json()
+
+      expect(response.status).toBe(400)
+      expect(body.error).toMatch(/^Invalid metadata content: /)
+    }
+  )
 })
