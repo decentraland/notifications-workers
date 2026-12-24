@@ -2,7 +2,7 @@ import { Router } from '@dcl/http-server'
 import { statusHandler } from './handlers/status-handler'
 import { notificationsHandler } from './handlers/notifications-handler'
 import { bearerTokenMiddleware, errorHandler, NotAuthorizedError } from '@dcl/http-commons'
-import { rejectIfSigner, wellKnownComponents } from '@dcl/crypto-middleware'
+import { rejectCanonicalField, rejectIfSigner, wellKnownComponents } from '@dcl/crypto-middleware'
 import { GlobalContext } from '../types'
 import { readNotificationsHandler } from './handlers/read-notifications-handler'
 import { getSubscriptionHandler } from './handlers/get-subscription-handler'
@@ -60,6 +60,14 @@ export async function setupRouter({ components }: GlobalContext): Promise<Router
 
   const signingKey = await config.requireString('SIGNING_KEY')
 
+  // Refuse the scene signer and, folding-safe, the explorer's ambient comms-handshake intent. That
+  // intent is auto-signed on every realm connect over a payload that binds neither host nor body;
+  // nothing here mints a comms credential, so none should accept it. The real callers send either no
+  // intent or a canonical non-handshake one (`dcl:navbar:read-notifications`,
+  // `dcl:account:manage-subscription`), all of which pass.
+  const rejectSceneSigner = rejectIfSigner('decentraland-kernel-scene')
+  const rejectCommsHandshake = rejectCanonicalField('intent', 'dcl:explorer:comms-handshake')
+
   /**
    * Builds a signed-fetch middleware (ADR-44). Blocks scene-originated requests.
    *
@@ -71,7 +79,7 @@ export async function setupRouter({ components }: GlobalContext): Promise<Router
       fetcher: fetch,
       optional: false,
       expiration: FIVE_MINUTES,
-      metadataValidator: rejectIfSigner('decentraland-kernel-scene'),
+      metadataValidator: (metadata) => rejectSceneSigner(metadata) && rejectCommsHandshake(metadata),
       canonicalMetadataKeys,
       onError: (err: any) => ({
         error: err.message,

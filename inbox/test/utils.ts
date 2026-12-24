@@ -1,15 +1,30 @@
 import { computeAddress, createUnsafeIdentity } from '@dcl/crypto/dist/crypto'
-import { Authenticator } from '@dcl/crypto'
+import { Authenticator, type AuthChain } from '@dcl/crypto'
 import { NotificationType, SubscriptionDetails } from '@dcl/schemas'
-import { getSignedAuthHeaders, type Identity } from '@dcl/test-helpers'
+import { getAuthHeaders as buildAuthHeaders, getSignedAuthHeaders, type Identity } from '@dcl/test-helpers'
 import { IFetchComponent } from '@dcl/core-commons'
 import { getPublicKey } from '@noble/secp256k1'
 import { hexToBytes } from 'eth-connect'
 import { makeId } from '../src/logic/utils'
 import { NotificationDb } from '@notifications/common'
 
-export { getAuthHeaders, getIdentity } from '@dcl/test-helpers'
+export { getIdentity } from '@dcl/test-helpers'
 export type { Identity } from '@dcl/test-helpers'
+
+/**
+ * `@dcl/test-helpers` resolves its own (older) copy of `@dcl/crypto`, so the `AuthLink` union it
+ * types `getAuthHeaders` against differs from this package's by enum members only -- the runtime
+ * chain is the same ADR-44 shape. Wrap it once so every spec signs with this package's `AuthChain`
+ * without repeating the bridge at each call site.
+ */
+export function getAuthHeaders(
+  method: string,
+  path: string,
+  metadata: Record<string, any>,
+  chainProvider: (payload: string) => AuthChain
+): Record<string, string> {
+  return buildAuthHeaders(method, path, metadata, chainProvider as Parameters<typeof buildAuthHeaders>[3])
+}
 
 export async function getIdentityFromPrivateKey(privateKey: string): Promise<Identity> {
   const publicKey = getPublicKey(hexToBytes(privateKey)).slice(1)
@@ -26,7 +41,9 @@ export async function getIdentityFromPrivateKey(privateKey: string): Promise<Ide
   const authChain = await Authenticator.initializeAuthChain(address, ephemeralIdentity, 10, async (message) =>
     Authenticator.createSignature(identity, message)
   )
-  return { authChain, realAccount: identity, ephemeralIdentity }
+  // `authChain` is built with this package's `@dcl/crypto`; bridge it to the `Identity` shape typed
+  // against the copy `@dcl/test-helpers` resolves (same ADR-44 runtime chain, differing enum only).
+  return { authChain: authChain as Identity['authChain'], realAccount: identity, ephemeralIdentity }
 }
 
 export function makeRequest(
